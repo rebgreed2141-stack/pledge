@@ -2,12 +2,8 @@
 
 const PAGE_WIDTH = 1323;
 const PAGE_HEIGHT = 1871;
-const SIGN_BOX = { x: 700, y: 480, width: 460, height: 180 };
-const DATE_POS = {
-  year: { x: 704, y: 263 },
-  month: { x: 772, y: 263 },
-  day: { x: 839, y: 263 }
-};
+const SIGN_BOX = { x: 735, y: 400, width: 460, height: 180 };
+const DATE_POS = { x: 1020, y: 295 };
 const DB_NAME = "pledgePdfStore";
 const DB_VERSION = 1;
 const STORE_NAME = "pdfs";
@@ -15,7 +11,6 @@ const STORE_NAME = "pdfs";
 const pad = document.getElementById("signature-pad");
 const guide = document.getElementById("signature-guide");
 const clearBtn = document.getElementById("clear-btn");
-const confirmBtn = document.getElementById("confirm-btn");
 const saveBtn = document.getElementById("save-btn");
 const dateBtn = document.getElementById("date-btn");
 const zoomBtn = document.getElementById("zoom-btn");
@@ -23,33 +18,34 @@ const listBtn = document.getElementById("list-btn");
 const statusBadge = document.getElementById("sign-status");
 const saveState = document.getElementById("save-state");
 const selectedDateLabel = document.getElementById("selected-date-label");
+const dateTextOnPaper = document.getElementById("date-text-on-paper");
 const docImage = document.getElementById("document-image");
 const penWidthInput = document.getElementById("pen-width");
 const penWidthLabel = document.getElementById("pen-width-label");
 const dateInput = document.getElementById("date-input");
 const dateApplyBtn = document.getElementById("date-apply-btn");
-const dateYearOnPaper = document.getElementById("date-year-on-paper");
-const dateMonthOnPaper = document.getElementById("date-month-on-paper");
-const dateDayOnPaper = document.getElementById("date-day-on-paper");
 const zoomPad = document.getElementById("zoom-signature-pad");
 const zoomClearBtn = document.getElementById("zoom-clear-btn");
 const zoomDoneBtn = document.getElementById("zoom-done-btn");
 const staffList = document.getElementById("staff-list");
 const saveDateInfo = document.getElementById("save-date-info");
 const savedList = document.getElementById("saved-list");
+const editDateInput = document.getElementById("edit-date-input");
+const editDateApplyBtn = document.getElementById("edit-date-apply-btn");
+const editDateFile = document.getElementById("edit-date-file");
 
 let ctx;
 let zoomCtx;
 let drawing = false;
 let zoomDrawing = false;
 let hasInk = false;
-let confirmed = false;
 let lastPoint = null;
 let zoomLastPoint = null;
 let penWidth = Number(localStorage.getItem("pledgePenWidth") || 4);
 let selectedDate = new Date();
 let staffMembers = [];
 let savedAfterLastChange = false;
+let editingSavedRecord = null;
 
 function setupCanvas() {
   pad.width = SIGN_BOX.width;
@@ -74,7 +70,6 @@ function pointerPoint(event, canvas) {
 }
 
 function startStroke(event) {
-  if (confirmed) return;
   event.preventDefault();
   drawing = true;
   pad.setPointerCapture(event.pointerId);
@@ -84,7 +79,7 @@ function startStroke(event) {
 }
 
 function moveStroke(event) {
-  if (!drawing || confirmed) return;
+  if (!drawing) return;
   event.preventDefault();
   const p = pointerPoint(event, pad);
   ctx.lineTo(p.x, p.y);
@@ -112,19 +107,13 @@ function markInkChanged() {
 
 function updateStatus() {
   statusBadge.classList.remove("has-sign", "confirmed");
-  if (confirmed) {
-    statusBadge.textContent = "署名確定済み";
-    statusBadge.classList.add("confirmed");
-  } else if (hasInk) {
+  if (hasInk) {
     statusBadge.textContent = "署名あり";
     statusBadge.classList.add("has-sign");
   } else {
     statusBadge.textContent = "未署名";
   }
-  saveBtn.disabled = !confirmed;
-  confirmBtn.disabled = confirmed;
-  zoomBtn.disabled = confirmed;
-  pad.classList.toggle("locked", confirmed);
+  saveBtn.disabled = !hasInk;
   saveState.textContent = savedAfterLastChange ? "保存済み" : "未保存";
   saveState.classList.toggle("saved", savedAfterLastChange);
 }
@@ -132,22 +121,11 @@ function updateStatus() {
 function clearSignature() {
   ctx.clearRect(0, 0, pad.width, pad.height);
   hasInk = false;
-  confirmed = false;
   savedAfterLastChange = false;
   guide.classList.remove("hidden");
-  confirmBtn.textContent = "署名を確定";
   updateStatus();
 }
 
-function confirmSignature() {
-  if (!hasInk) {
-    alert("署名欄に署名してから確定してください。");
-    return;
-  }
-  confirmed = true;
-  confirmBtn.textContent = "確定済み";
-  updateStatus();
-}
 
 function localDateInputValue(date) {
   const y = date.getFullYear();
@@ -170,9 +148,7 @@ function updateDateDisplay() {
   const m = selectedDate.getMonth() + 1;
   const d = selectedDate.getDate();
   selectedDateLabel.textContent = `${y}年${m}月${d}日`;
-  dateYearOnPaper.textContent = String(reiwaYear(selectedDate));
-  dateMonthOnPaper.textContent = String(m);
-  dateDayOnPaper.textContent = String(d);
+  dateTextOnPaper.textContent = `令和${reiwaYear(selectedDate)}年${m}月${d}日`;
   dateInput.value = localDateInputValue(selectedDate);
   savedAfterLastChange = false;
   updateStatus();
@@ -264,10 +240,8 @@ zoomDoneBtn.addEventListener("click", () => {
   ctx.clearRect(0, 0, pad.width, pad.height);
   ctx.drawImage(zoomPad, 0, 0, pad.width, pad.height);
   hasInk = canvasHasInk(pad);
-  confirmed = false;
   savedAfterLastChange = false;
   guide.classList.toggle("hidden", hasInk);
-  confirmBtn.textContent = "署名を確定";
   updateStatus();
   closeModal("zoom-modal");
 });
@@ -355,14 +329,13 @@ function buildImagePdf(jpegBytes, imageWidth, imageHeight) {
 }
 
 function drawDateOnCanvas(fctx) {
+  const text = `令和${reiwaYear(selectedDate)}年${selectedDate.getMonth() + 1}月${selectedDate.getDate()}日`;
   fctx.save();
   fctx.fillStyle = "#111111";
   fctx.font = '26px "Yu Mincho", "Hiragino Mincho ProN", serif';
   fctx.textAlign = "center";
   fctx.textBaseline = "middle";
-  fctx.fillText(String(reiwaYear(selectedDate)), DATE_POS.year.x, DATE_POS.year.y);
-  fctx.fillText(String(selectedDate.getMonth() + 1), DATE_POS.month.x, DATE_POS.month.y);
-  fctx.fillText(String(selectedDate.getDate()), DATE_POS.day.x, DATE_POS.day.y);
+  fctx.fillText(text, DATE_POS.x, DATE_POS.y);
   fctx.restore();
 }
 
@@ -384,6 +357,114 @@ async function createSignedPdfBlob() {
   return new Blob([pdfBytes], { type: "application/pdf" });
 }
 
+
+function findBytes(haystack, needle, start = 0) {
+  outer:
+  for (let i = start; i <= haystack.length - needle.length; i++) {
+    for (let j = 0; j < needle.length; j++) {
+      if (haystack[i + j] !== needle[j]) continue outer;
+    }
+    return i;
+  }
+  return -1;
+}
+
+function asciiBytes(text) {
+  return new TextEncoder().encode(text);
+}
+
+async function extractJpegFromGeneratedPdf(pdfBlob) {
+  const bytes = new Uint8Array(await pdfBlob.arrayBuffer());
+  const imagePos = findBytes(bytes, asciiBytes("/Subtype /Image"));
+  if (imagePos < 0) throw new Error("保存PDF内の画像を確認できません。");
+
+  const lengthPos = findBytes(bytes, asciiBytes("/Length "), imagePos);
+  if (lengthPos < 0) throw new Error("保存PDFの画像サイズを確認できません。");
+
+  let p = lengthPos + 8;
+  let lengthText = "";
+  while (p < bytes.length && bytes[p] >= 48 && bytes[p] <= 57) {
+    lengthText += String.fromCharCode(bytes[p]);
+    p++;
+  }
+  const imageLength = Number(lengthText);
+  if (!Number.isFinite(imageLength) || imageLength <= 0) {
+    throw new Error("保存PDFの画像サイズが不正です。");
+  }
+
+  const streamPos = findBytes(bytes, asciiBytes("stream\n"), p);
+  if (streamPos < 0) throw new Error("保存PDFの画像データを確認できません。");
+
+  const imageStart = streamPos + 7;
+  const imageEnd = imageStart + imageLength;
+  if (imageEnd > bytes.length) throw new Error("保存PDFの画像データが不完全です。");
+
+  return new Blob([bytes.slice(imageStart, imageEnd)], { type: "image/jpeg" });
+}
+
+function blobToImage(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("保存PDFの画像を開けませんでした。"));
+    };
+    img.src = url;
+  });
+}
+
+function drawSpecificDateOnCanvas(fctx, date) {
+  const text = `令和${reiwaYear(date)}年${date.getMonth() + 1}月${date.getDate()}日`;
+  fctx.save();
+  fctx.fillStyle = "#111111";
+  fctx.font = '26px "Yu Mincho", "Hiragino Mincho ProN", serif';
+  fctx.textAlign = "center";
+  fctx.textBaseline = "middle";
+  fctx.fillText(text, DATE_POS.x, DATE_POS.y);
+  fctx.restore();
+}
+
+async function rebuildSavedPdfWithDate(record, newDate) {
+  if (!docImage.complete) await docImage.decode();
+
+  const jpegBlob = await extractJpegFromGeneratedPdf(record.blob);
+  const savedImage = await blobToImage(jpegBlob);
+
+  const finalCanvas = document.createElement("canvas");
+  finalCanvas.width = PAGE_WIDTH;
+  finalCanvas.height = PAGE_HEIGHT;
+  const fctx = finalCanvas.getContext("2d");
+
+  fctx.drawImage(savedImage, 0, 0, PAGE_WIDTH, PAGE_HEIGHT);
+
+  // 過去の位置変更分も含め、日付が入る右上部分を元テンプレートで復元
+  const clearBox = { x: 730, y: 235, width: 430, height: 105 };
+  fctx.drawImage(
+    docImage,
+    clearBox.x, clearBox.y, clearBox.width, clearBox.height,
+    clearBox.x, clearBox.y, clearBox.width, clearBox.height
+  );
+
+  drawSpecificDateOnCanvas(fctx, newDate);
+
+  const newJpegBlob = await canvasToBlob(finalCanvas, "image/jpeg", 0.96);
+  const newJpegBytes = new Uint8Array(await newJpegBlob.arrayBuffer());
+  const pdfBytes = buildImagePdf(newJpegBytes, PAGE_WIDTH, PAGE_HEIGHT);
+  return new Blob([pdfBytes], { type: "application/pdf" });
+}
+
+function openEditSavedDate(record) {
+  editingSavedRecord = record;
+  editDateFile.textContent = record.name;
+  editDateInput.value = record.documentDate || localDateInputValue(new Date());
+  openModal("edit-date-modal");
+}
+
 function normalizeStaffName(name) {
   return String(name || "").replace(/[\s\u3000]+/g, "");
 }
@@ -401,7 +482,7 @@ async function loadStaffMembers() {
 }
 
 function openSaveModal() {
-  if (!confirmed) return;
+  if (!hasInk) return;
   const year = selectedDate.getFullYear();
   saveDateInfo.textContent = `保存名：${year}_職員名.pdf（職員名を選択してください）`;
   staffList.innerHTML = "";
@@ -448,7 +529,7 @@ async function saveForStaff(staff) {
     console.error(error);
     alert("PDFの保存に失敗しました。もう一度お試しください。");
   } finally {
-    saveBtn.disabled = !confirmed;
+    saveBtn.disabled = !hasInk;
     saveBtn.textContent = "保存";
   }
 }
@@ -487,6 +568,17 @@ async function getSavedPdf(name) {
   });
 }
 
+
+async function deleteSavedPdf(name) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).delete(name);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+
 async function getAllSavedPdfs() {
   const db = await openDb();
   return new Promise((resolve, reject) => {
@@ -520,12 +612,23 @@ async function showSavedList() {
       const savedDate = record.savedAt ? new Date(record.savedAt).toLocaleString("ja-JP") : "";
       meta.textContent = `誓約日 ${record.documentDate || "-"} / 保存 ${savedDate}`;
       info.append(name, meta);
+      const actions = document.createElement("div");
+      actions.className = "saved-actions";
+
       const openBtn = document.createElement("button");
       openBtn.type = "button";
       openBtn.className = "open-btn";
       openBtn.textContent = "開く";
       openBtn.addEventListener("click", () => openSavedPdf(record));
-      item.append(info, openBtn);
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "edit-date-btn";
+      editBtn.textContent = "日付変更";
+      editBtn.addEventListener("click", () => openEditSavedDate(record));
+
+      actions.append(openBtn, editBtn);
+      item.append(info, actions);
       savedList.appendChild(item);
     }
   } catch (error) {
@@ -546,6 +649,60 @@ function openSavedPdf(record) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+
+editDateApplyBtn.addEventListener("click", async () => {
+  if (!editingSavedRecord) return;
+  if (!editDateInput.value) {
+    alert("変更する日付を選択してください。");
+    return;
+  }
+
+  const record = editingSavedRecord;
+  const newDate = parseLocalDate(editDateInput.value);
+  const staffName = normalizeStaffName(record.staffName || record.name.replace(/^\d{4}_/, "").replace(/\.pdf$/i, ""));
+  const newFileName = `${newDate.getFullYear()}_${staffName}.pdf`;
+
+  if (newFileName !== record.name) {
+    const sameNameRecord = await getSavedPdf(newFileName);
+    if (sameNameRecord) {
+      const ok = confirm(`${newFileName} はすでに保存されています。上書きしますか？`);
+      if (!ok) return;
+    }
+  }
+
+  editDateApplyBtn.disabled = true;
+  editDateApplyBtn.textContent = "変更中...";
+  try {
+    const newBlob = await rebuildSavedPdfWithDate(record, newDate);
+
+    const updated = {
+      ...record,
+      name: newFileName,
+      blob: newBlob,
+      staffName,
+      documentDate: localDateInputValue(newDate),
+      savedAt: new Date().toISOString()
+    };
+
+    // 年が変わってファイル名が変わる場合は旧ファイルを消してから保存
+    if (newFileName !== record.name) {
+      await deleteSavedPdf(record.name);
+    }
+    await putSavedPdf(updated);
+
+    editingSavedRecord = null;
+    closeModal("edit-date-modal");
+    await showSavedList();
+    alert(`${newFileName}\nの日付を変更して上書きしました。`);
+  } catch (error) {
+    console.error(error);
+    alert("日付の変更に失敗しました。");
+  } finally {
+    editDateApplyBtn.disabled = false;
+    editDateApplyBtn.textContent = "日付を変更して上書き";
+  }
+});
+
 function switchTab(name) {
   document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === name));
   document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.toggle("active", panel.id === `tab-${name}`));
@@ -556,8 +713,7 @@ pad.addEventListener("pointerdown", startStroke);
 pad.addEventListener("pointermove", moveStroke);
 pad.addEventListener("pointerup", endStroke);
 pad.addEventListener("pointercancel", endStroke);
-clearBtn.addEventListener("click", clearSignature);
-confirmBtn.addEventListener("click", confirmSignature);
+if (clearBtn) clearBtn.addEventListener("click", clearSignature);
 saveBtn.addEventListener("click", openSaveModal);
 listBtn.addEventListener("click", showSavedList);
 
@@ -592,5 +748,7 @@ loadStaffMembers();
 loadVersion();
 
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(console.error));
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(console.error);
+  });
 }

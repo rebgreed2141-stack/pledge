@@ -32,8 +32,6 @@
       <div class="action-row">
         <button id="date-btn" class="secondary-btn" type="button">日付入力</button>
         <button id="zoom-btn" class="secondary-btn" type="button">署名拡大</button>
-        <button id="clear-btn" class="secondary-btn" type="button">書き直す</button>
-        <button id="confirm-btn" class="primary-btn" type="button">署名を確定</button>
         <button id="save-btn" class="save-btn" type="button" disabled>保存</button>
         <button id="list-btn" class="secondary-btn" type="button">保存済み一覧</button>
       </div>
@@ -47,9 +45,7 @@
       <div id="paper" class="paper">
         <img id="document-image" src="pledge-page.jpg" alt="誓約書">
         <div id="date-overlay" class="date-overlay" aria-hidden="true">
-          <span id="date-year-on-paper" class="date-value date-year"></span>
-          <span id="date-month-on-paper" class="date-value date-month"></span>
-          <span id="date-day-on-paper" class="date-value date-day"></span>
+          <span id="date-text-on-paper" class="date-text"></span>
         </div>
         <canvas id="signature-pad" aria-label="署名欄"></canvas>
         <div id="signature-guide" class="signature-guide">ここに署名</div>
@@ -105,7 +101,7 @@
       </div>
       <div class="modal-actions">
         <button id="zoom-clear-btn" class="secondary-btn" type="button">書き直す</button>
-        <button id="zoom-done-btn" class="primary-btn" type="button">戻る</button>
+        <button id="zoom-done-btn" class="primary-btn" type="button">確定</button>
       </div>
     </div>
   </div>
@@ -127,6 +123,18 @@
       <div id="saved-list" class="saved-list"></div>
       <div class="modal-actions">
         <button class="primary-btn" data-close="saved-list-modal" type="button">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="edit-date-modal" class="modal" aria-hidden="true">
+    <div class="modal-card small-card">
+      <div class="modal-title">保存済みPDFの日付変更</div>
+      <div id="edit-date-file" class="modal-note"></div>
+      <input id="edit-date-input" class="date-input" type="date">
+      <div class="modal-actions">
+        <button class="secondary-btn" data-close="edit-date-modal" type="button">キャンセル</button>
+        <button id="edit-date-apply-btn" class="primary-btn" type="button">日付を変更して上書き</button>
       </div>
     </div>
   </div>
