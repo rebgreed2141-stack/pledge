@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#dfe9f3">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>誓約書 署名</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="tabs">
+    <div class="tabs-left">
+      <button class="tab-btn active" data-tab="sign">署名</button>
+      <button class="tab-btn" data-tab="admin">管理</button>
+      <button class="tab-btn" data-tab="version">バージョン</button>
+    </div>
+    <div class="app-version" id="app-version">Ver.確認中</div>
+  </div>
+
+  <section id="tab-sign" class="tab-panel active">
+    <div class="sticky-header">
+      <div class="title-row">
+        <div>
+          <h1>誓約書 署名</h1>
+          <div class="header-note">署名欄に指またはタッチペンで署名してください。</div>
+        </div>
+        <div id="sign-status" class="status-badge">未署名</div>
+      </div>
+      <div class="action-row">
+        <button id="clear-btn" class="secondary-btn" type="button">書き直す</button>
+        <button id="confirm-btn" class="primary-btn" type="button">署名を確定</button>
+        <button id="save-btn" class="save-btn" type="button" disabled>署名入りPDFを保存</button>
+      </div>
+    </div>
+
+    <div class="document-wrap">
+      <div id="paper" class="paper">
+        <img id="document-image" src="pledge-page.jpg" alt="誓約書">
+        <canvas id="signature-pad" aria-label="署名欄"></canvas>
+        <div id="signature-guide" class="signature-guide">ここに署名</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-admin" class="tab-panel">
+    <div class="admin-page">
+      <h2>管理</h2>
+      <div class="admin-card">
+        <div class="admin-title">ペンの太さ</div>
+        <input id="pen-width" type="range" min="2" max="8" step="1" value="4">
+        <div id="pen-width-label" class="admin-note">4</div>
+      </div>
+      <div class="admin-card">
+        <div class="admin-title">署名用PDF</div>
+        <div class="admin-note">元の「印」の文字を消した署名用PDFです。</div>
+        <a class="download-link" href="template.pdf" download="誓約書_署名用.pdf">署名用PDFを開く</a>
+      </div>
+      <div class="admin-note">署名データは端末内に保存しません。PDFを保存した後、画面を更新すると署名は消えます。</div>
+    </div>
+  </section>
+
+  <section id="tab-version" class="tab-panel">
+    <div class="admin-page">
+      <h2>バージョン</h2>
+      <div class="admin-card">
+        <div class="admin-title">現在のバージョン</div>
+        <div id="current-version-text" class="version-value">確認中</div>
+      </div>
+      <button id="version-reload-btn" class="secondary-btn" type="button">再確認</button>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
