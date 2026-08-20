@@ -66,8 +66,9 @@ h1 { margin: 0 0 3px; font-size: 22px; }
 .saved-name { font-weight: 800; overflow-wrap: anywhere; }
 .saved-meta { font-size: 12px; color: #6b7885; margin-top: 3px; }
 .saved-actions { display: flex; gap: 7px; align-items: center; }
-.open-btn, .edit-date-btn { border: 0; border-radius: 8px; padding: 9px 13px; font-weight: 800; white-space: nowrap; }
+.open-btn, .print-btn, .edit-date-btn { border: 0; border-radius: 8px; padding: 9px 13px; font-weight: 800; white-space: nowrap; }
 .open-btn { background: #edf4fa; color: #205b8d; }
+.print-btn { background: #e7f4ea; color: #24643a; }
 .edit-date-btn { background: #fff4d8; color: #7a5a00; }
 .empty-message { padding: 22px 8px; text-align: center; color: #6b7885; }
 

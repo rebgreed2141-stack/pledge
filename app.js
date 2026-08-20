@@ -621,19 +621,95 @@ async function showSavedList() {
       openBtn.textContent = "開く";
       openBtn.addEventListener("click", () => openSavedPdf(record));
 
+      const printBtn = document.createElement("button");
+      printBtn.type = "button";
+      printBtn.className = "print-btn";
+      printBtn.textContent = "印刷";
+      printBtn.addEventListener("click", () => printSavedPdf(record));
+
       const editBtn = document.createElement("button");
       editBtn.type = "button";
       editBtn.className = "edit-date-btn";
       editBtn.textContent = "日付変更";
       editBtn.addEventListener("click", () => openEditSavedDate(record));
 
-      actions.append(openBtn, editBtn);
+      actions.append(openBtn, printBtn, editBtn);
       item.append(info, actions);
       savedList.appendChild(item);
     }
   } catch (error) {
     console.error(error);
     savedList.innerHTML = '<div class="empty-message">一覧を読み込めませんでした。</div>';
+  }
+}
+
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error || new Error("画像を読み込めませんでした。"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function printSavedPdf(record) {
+  // ポップアップブロックを避けるため、クリック直後に印刷用画面を開く
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    alert("印刷画面を開けませんでした。ブラウザのポップアップを許可してください。");
+    return;
+  }
+
+  printWindow.document.write(
+    '<!doctype html><html lang="ja"><head><meta charset="utf-8">' +
+    '<title>印刷準備中</title></head><body style="font-family:sans-serif;padding:24px;">' +
+    '印刷データを準備しています...</body></html>'
+  );
+  printWindow.document.close();
+
+  try {
+    const jpegBlob = await extractJpegFromGeneratedPdf(record.blob);
+    const dataUrl = await blobToDataUrl(jpegBlob);
+
+    printWindow.document.open();
+    printWindow.document.write(`<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>${record.name}</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #fff; }
+  .page { width: 210mm; height: 297mm; margin: 0 auto; display: flex; align-items: stretch; justify-content: stretch; }
+  .page img { display: block; width: 210mm; height: 297mm; object-fit: fill; }
+  @page { size: A4 portrait; margin: 0; }
+  @media print {
+    html, body { width: 210mm; height: 297mm; }
+    .page { margin: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="page"><img id="print-image" src="${dataUrl}" alt=""></div>
+<script>
+  const img = document.getElementById("print-image");
+  const runPrint = () => {
+    setTimeout(() => {
+      window.focus();
+      window.print();
+    }, 250);
+  };
+  if (img.complete) runPrint();
+  else img.addEventListener("load", runPrint, { once: true });
+<\/script>
+</body>
+</html>`);
+    printWindow.document.close();
+  } catch (error) {
+    console.error(error);
+    printWindow.document.body.innerHTML =
+      '<div style="font-family:sans-serif;padding:24px;">印刷データを作成できませんでした。</div>';
+    alert("印刷データの作成に失敗しました。");
   }
 }
 
